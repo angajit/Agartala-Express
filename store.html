@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agartala Express — Store Tablet</title>
+  <style>
+    :root { --bg:#f8f9fb; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#111827; --ok:#059669; --err:#dc2626; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; }
+    body { background:var(--bg); color:var(--text); padding-bottom:40px; }
+    header { background:#fff; border-bottom:1px solid var(--line); padding:14px 20px; display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; }
+    .controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    select, button { padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+    .btn-dark { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .btn-err { background:#fef2f2; color:var(--err); border-color:#fecaca; }
+    .btn-ok { background:#ecfdf5; color:var(--ok); border-color:#a7f3d0; }
+    main { max-width:960px; margin:0 auto; padding:20px; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    @media (max-width:740px) { main { grid-template-columns:1fr; } }
+    .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .sec-title { font-size:12px; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); font-weight:700; margin-bottom:12px; }
+    .order-box { border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+    .order-box:last-child { margin-bottom:0; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .items { font-size:13px; color:var(--text); margin:8px 0; line-height:1.5; }
+    .meta { font-size:12px; color:var(--muted); }
+    .badge { font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; background:#f1f5f9; text-transform:uppercase; }
+    .badge.live { background:#ecfdf5; color:var(--ok); }
+    .actions { display:flex; gap:8px; margin-top:12px; }
+    .actions button { flex:1; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:600; }
+    .full { grid-column:1 / -1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div style="font-size:17px;font-weight:700;">Store Tablet Dashboard</div>
+      <div id="licText" style="font-size:12px;color:var(--muted);"></div>
+    </div>
+    <div class="controls">
+      <select id="shopSelect" onchange="switchShop()"></select>
+      <button id="openToggle" onclick="toggleShopOpen()">Shop Open</button>
+      <button id="dryToggle" onclick="toggleDryDay()">Dry Day: OFF</button>
+      <a href="index.html" style="font-size:12px;font-weight:600;color:var(--text);text-decoration:none;margin-left:6px;">Customer</a>
+      <a href="rider.html" style="font-size:12px;font-weight:600;color:var(--text);text-decoration:none;">Rider</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="sec-title">Incoming Orders (Action Required)</div>
+      <div id="pendingList"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Active Orders & Rider Status</div>
+      <div id="activeList"></div>
+    </div>
+
+    <div class="card full">
+      <div class="sec-title">Compliance & Invoice Audit Log</div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Invoice No.</th><th>Customer</th><th>Volume</th><th>Total</th><th>Doorstep ID</th><th>Status</th></tr>
+          </thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="sync.js"></script>
+  <script>
+    let state = AppSync.getState();
+    let currentShopId = state.shops[0].id;
+
+    function switchShop() {
+      currentShopId = document.getElementById("shopSelect").value;
+      render();
+    }
+
+    async function toggleShopOpen() {
+      state = AppSync.getState();
+      const s = state.shops.find(x => x.id === currentShopId);
+      s.open = !s.open;
+      await AppSync.saveState(state);
+      AppSync.toast(s.open ? "Store marked OPEN." : "Store marked CLOSED.");
+      render();
+    }
+
+    async function toggleDryDay() {
+      state = AppSync.getState();
+      state.dryDay = !state.dryDay;
+      await AppSync.saveState(state);
+      AppSync.toast(state.dryDay ? "Dry Day Lock ENABLED across all portals." : "Dry Day Lock disabled.");
+      render();
+    }
+
+    async function acceptOrder(id) {
+      state = AppSync.getState();
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      o.status = "accepted";
+      o.invoiceNo = "INV-AGT-" + Math.floor(1000 + Math.random() * 9000);
+      await AppSync.saveState(state);
+      AppSync.toast(`Accepted ${o.id} — Billed as ${o.invoiceNo}`);
+      render();
+    }
+
+    async function rejectOrder(id) {
+      state = AppSync.getState();
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      o.status = "rejected";
+      await AppSync.saveState(state);
+      AppSync.toast(`Declined ${o.id}`);
+      render();
+    }
+
+    function render() {
+      const sel = document.getElementById("shopSelect");
+      if (sel.options.length === 0) {
+        sel.innerHTML = state.shops.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+      }
+      sel.value = currentShopId;
+
+      const shop = state.shops.find(s => s.id === currentShopId);
+      document.getElementById("licText").textContent = `${shop.area} • License: ${shop.license}`;
+
+      const openBtn = document.getElementById("openToggle");
+      openBtn.textContent = shop.open ? "Shop: OPEN" : "Shop: CLOSED";
+      openBtn.className = shop.open ? "btn-ok" : "btn-err";
+
+      const dryBtn = document.getElementById("dryToggle");
+      dryBtn.textContent = state.dryDay ? "Dry Day: ON" : "Dry Day: OFF";
+      dryBtn.className = state.dryDay ? "btn-err" : "";
+
+      const shopOrders = state.orders.filter(o => o.shopId === currentShopId);
+      const pending = shopOrders.filter(o => o.status === "pending");
+      const active = shopOrders.filter(o => ["accepted", "rider_assigned", "picked_up"].includes(o.status));
+
+      document.getElementById("pendingList").innerHTML = pending.length === 0
+        ? `<div class="meta">No pending orders right now.</div>`
+        : pending.map(o => `
+          <div class="order-box">
+            <div class="row">
+              <strong>${o.id} • ₹${o.total}</strong>
+              <span class="badge">${o.totalMl} ml</span>
+            </div>
+            <div class="meta" style="margin-top:4px;">${o.customerName} (${o.customerPhone}) • ${o.customerAddr}</div>
+            <div class="items">
+              ${o.items.map(i => `${i.qty} × ${i.name} (${i.size})`).join("<br>")}
+              ${o.cupsQty > 0 ? `<br>${o.cupsQty} × Disposable Cups Pack` : ""}
+              ${o.chaknaFree ? `<br>1 × Complimentary Chakna` : (o.chaknaPaid ? `<br>1 × Chakna (Paid)` : "")}
+            </div>
+            <div class="meta">Pre-verified 21+ (${o.idType}) • Placed at ${o.createdAt}</div>
+            <div class="actions">
+              <button class="btn-dark" onclick="acceptOrder('${o.id}')">Accept & Generate Bill</button>
+              <button class="btn-err" onclick="rejectOrder('${o.id}')">Decline</button>
+            </div>
+          </div>`).join("");
+
+      document.getElementById("activeList").innerHTML = active.length === 0
+        ? `<div class="meta">No active deliveries in progress.</div>`
+        : active.map(o => `
+          <div class="order-box">
+            <div class="row">
+              <strong>${o.id} (${o.invoiceNo})</strong>
+              <span class="badge live">${o.status.replace("_", " ")}</span>
+            </div>
+            <div class="meta" style="margin-top:6px;">
+              ${o.riderName
+                ? `Rider Assigned: <strong>${o.riderName}</strong> (${o.riderBike})`
+                : `Waiting for a delivery rider to accept pickup...`}
+            </div>
+            <div class="meta" style="margin-top:4px;">Drop: ${o.customerAddr} • ₹${o.total}</div>
+          </div>`).join("");
+
+      document.getElementById("auditBody").innerHTML = shopOrders.length === 0
+        ? `<tr><td colspan="7" class="meta">No orders logged yet.</td></tr>`
+        : shopOrders.map(o => `
+          <tr>
+            <td><strong>${o.id}</strong></td>
+            <td>${o.invoiceNo || "-"}</td>
+            <td>${o.customerName}</td>
+            <td>${o.totalMl} ml</td>
+            <td>₹${o.total}</td>
+            <td>${o.idCheckedAtDoor ? "Verified (" + o.idType + ")" : "Pending"}</td>
+            <td><span class="badge">${o.status.replace("_", " ")}</span></td>
+          </tr>`).join("");
+    }
+
+    AppSync.subscribe((newState) => { state = newState; render(); });
+    render();
+  </script>
+</body>
+</html>
