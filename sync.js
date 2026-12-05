@@ -1,6 +1,6 @@
 // OPTIONAL CLOUD SYNC: Paste your Firebase Realtime Database URL below (no trailing slash)
 // Example: "https://your-project-default-rtdb.firebaseio.com"
-const FIREBASE_DB_URL = "";
+const FIREBASE_DB_URL = "https://console.firebase.google.com/project/agartala-express-test/overview";
 
 const STORAGE_KEY = "agartala_express_state_v1";
 const LIMIT_ML = 4435; // Tripura retail possession limit (4.435 L)
